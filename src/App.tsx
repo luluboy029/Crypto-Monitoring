@@ -42,6 +42,7 @@ export default function App() {
   const [alerts, setAlerts] = useState<CustomAlert[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pollCountdown, setPollCountdown] = useState<number>(25);
+  const [showUnmatched, setShowUnmatched] = useState<boolean>(true);
 
   // Load Watchlist and Alerts from localStorage
   useEffect(() => {
@@ -255,26 +256,53 @@ export default function App() {
   };
 
   // Filters calculation
-  const filteredMarkets = markets.filter(item => {
-    // Search matching
-    const matchesSearch = item.symbol.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.symbol.replace("USDT", "").toLowerCase().includes(searchQuery.toLowerCase());
-    
-    // Watchlist matching
-    const matchesWatchlist = showWatchlistOnly ? watchlist.includes(item.symbol) : true;
+  const filteredMarkets = [...markets]
+    .filter(item => {
+      // Search matching
+      const matchesSearch = item.symbol.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                            item.symbol.replace("USDT", "").toLowerCase().includes(searchQuery.toLowerCase());
+      
+      // Watchlist matching
+      const matchesWatchlist = showWatchlistOnly ? watchlist.includes(item.symbol) : true;
 
-    // Tab matching
-    let matchesTab = true;
-    if (activeTab === 'OVERBOUGHT') {
-      matchesTab = item.rsi >= 70;
-    } else if (activeTab === 'OVERSOLD') {
-      matchesTab = item.rsi <= 30;
-    } else if (activeTab === 'VOLUME_SPIKE') {
-      matchesTab = item.volumeRatio >= 1.5;
-    }
+      // Tab matching
+      let matchesTab = true;
+      if (!showUnmatched) {
+        if (activeTab === 'OVERBOUGHT') {
+          matchesTab = item.rsi >= 70;
+        } else if (activeTab === 'OVERSOLD') {
+          matchesTab = item.rsi <= 30;
+        } else if (activeTab === 'VOLUME_SPIKE') {
+          matchesTab = item.volumeRatio >= 1.5;
+        }
+      }
 
-    return matchesSearch && matchesWatchlist && matchesTab;
-  });
+      return matchesSearch && matchesWatchlist && matchesTab;
+    })
+    .sort((a, b) => {
+      if (activeTab === 'ALL') return 0;
+      
+      const aMatches = 
+        activeTab === 'OVERBOUGHT' ? a.rsi >= 70 :
+        activeTab === 'OVERSOLD' ? a.rsi <= 30 :
+        activeTab === 'VOLUME_SPIKE' ? a.volumeRatio >= 1.5 : false;
+
+      const bMatches = 
+        activeTab === 'OVERBOUGHT' ? b.rsi >= 70 :
+        activeTab === 'OVERSOLD' ? b.rsi <= 30 :
+        activeTab === 'VOLUME_SPIKE' ? b.volumeRatio >= 1.5 : false;
+
+      if (aMatches && !bMatches) return -1;
+      if (!aMatches && bMatches) return 1;
+
+      // Secondary sort for matching items
+      if (aMatches && bMatches) {
+        if (activeTab === 'OVERBOUGHT') return b.rsi - a.rsi;
+        if (activeTab === 'OVERSOLD') return a.rsi - b.rsi;
+        if (activeTab === 'VOLUME_SPIKE') return b.volumeRatio - a.volumeRatio;
+      }
+      return 0;
+    });
 
   const selectedCoinData = markets.find(m => m.symbol === selectedCoinSymbol) || null;
 
@@ -375,19 +403,36 @@ export default function App() {
                 />
               </div>
 
-              {/* Pin Watchlist filter checkbox */}
-              <button
-                onClick={() => setShowWatchlistOnly(!showWatchlistOnly)}
-                className={`text-[10px] font-mono px-2 py-1 rounded border transition-all flex items-center gap-1.5 cursor-pointer ${
-                  showWatchlistOnly 
-                    ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' 
-                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-                id="watchlist-filter-toggle"
-              >
-                <Star className={`w-3 h-3 ${showWatchlistOnly ? 'fill-amber-400 text-amber-400' : ''}`} />
-                Watchlist Only ({watchlist.length})
-              </button>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                {/* Show Unmatched Assets Switch */}
+                <button
+                  onClick={() => setShowUnmatched(!showUnmatched)}
+                  className={`text-[10px] font-mono px-2.5 py-1 rounded border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    showUnmatched 
+                      ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' 
+                      : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                  id="unmatched-filter-toggle"
+                  title="When active, keeps non-triggering coins visible but dimmed so you can monitor them simultaneously"
+                >
+                  <Cpu className="w-3 h-3" />
+                  Monitor All ({showUnmatched ? 'On' : 'Off'})
+                </button>
+
+                {/* Pin Watchlist filter checkbox */}
+                <button
+                  onClick={() => setShowWatchlistOnly(!showWatchlistOnly)}
+                  className={`text-[10px] font-mono px-2.5 py-1 rounded border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    showWatchlistOnly 
+                      ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' 
+                      : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                  id="watchlist-filter-toggle"
+                >
+                  <Star className={`w-3 h-3 ${showWatchlistOnly ? 'fill-amber-400 text-amber-400' : ''}`} />
+                  Watchlist ({watchlist.length})
+                </button>
+              </div>
             </div>
 
             {/* Quick Segment Triggers tabs - small, highly concentrated */}
@@ -470,14 +515,20 @@ export default function App() {
                       const isSelected = selectedCoinSymbol === coin.symbol;
                       const hasVolSpike = coin.volumeRatio >= 1.5;
 
+                      const matchesTabCriteria = 
+                        activeTab === 'ALL' ? true :
+                        activeTab === 'OVERBOUGHT' ? coin.rsi >= 70 :
+                        activeTab === 'OVERSOLD' ? coin.rsi <= 30 :
+                        activeTab === 'VOLUME_SPIKE' ? coin.volumeRatio >= 1.5 : true;
+
                       // High density themed warning classes
                       let rsiStyle = 'bg-slate-950 text-slate-400 border border-slate-800/80';
                       let rowLeftBorder = 'border-l-0';
                       if (coin.rsi >= 70) {
-                        rsiStyle = 'bg-red-950/20 text-red-405 text-red-400 border border-red-900/40 font-bold';
+                        rsiStyle = 'bg-red-950/20 text-red-400 border border-red-900/40 font-bold';
                         rowLeftBorder = 'border-l-2 border-l-red-500';
                       } else if (coin.rsi <= 30) {
-                        rsiStyle = 'bg-emerald-950/20 text-emerald-405 text-emerald-400 border border-emerald-900/40 font-bold';
+                        rsiStyle = 'bg-emerald-950/20 text-emerald-400 border border-emerald-900/40 font-bold';
                         rowLeftBorder = 'border-l-2 border-l-emerald-500';
                       } else if (isSelected) {
                         rowLeftBorder = 'border-l-2 border-l-blue-500';
@@ -487,9 +538,11 @@ export default function App() {
                         <tr 
                           key={coin.symbol}
                           onClick={() => setSelectedCoinSymbol(coin.symbol)}
-                          className={`hover:bg-slate-900/70 transition-colors duration-100 cursor-pointer text-[11px] ${
+                          className={`hover:bg-slate-900/70 transition-all duration-100 cursor-pointer text-[11px] ${
                             isSelected ? 'bg-blue-950/10' : ''
-                          } ${rowLeftBorder}`}
+                          } ${rowLeftBorder} ${
+                            !matchesTabCriteria ? 'opacity-35 hover:opacity-95 bg-[#070b16]' : ''
+                          }`}
                           id={`row-ticker-${coin.symbol}`}
                         >
                           {/* Favorite Column */}
