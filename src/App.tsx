@@ -638,7 +638,7 @@ export default function App() {
         <div className="flex gap-4">
           <span>UTC TIME: 12:44:02</span>
           <span>NODE_ID: US-EAST-01</span>
-          <span className="flex items-center gap-1"><div class="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> ENGINE_READY</span>
+          <span className="flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> ENGINE_READY</span>
         </div>
         <div className="flex gap-4">
           <span className="text-slate-600">Real-time perpetual futures indicators powered by Binance fapi stream feeds</span>
