@@ -1,0 +1,6 @@
+{
+  "name": "Crypto Overbought/Oversold Scanner",
+  "description": "An AI-powered scanner identifying overbought and oversold crypto assets by analyzing real-time Binance volume, historical RSI indicators, and live Gemini sentiment grounding.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
